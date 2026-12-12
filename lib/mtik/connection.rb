@@ -437,7 +437,13 @@ class MTik::Connection
       data += recv_openssl(@ssl_sock.pending) while @ssl_sock.pending > 0
       data
     else
-      @sock.recv(buffer_size)
+      ## A plain socket returns '' when the device closes the connection,
+      ## instead of raising like read_nonblock does over SSL. get_sentence
+      ## only calls recv when IO.select says the socket is readable, so ''
+      ## here means EOF: raise, or get_sentence sleeps and retries forever.
+      data = @sock.recv(buffer_size)
+      raise EOFError, 'Connection closed by the device' if data.empty?
+      data
     end
   end
 
